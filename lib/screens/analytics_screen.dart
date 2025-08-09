@@ -20,56 +20,51 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3, // Three tabs: Users, Banks, Feedbacks
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('App Analytics'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.people_outline), text: 'Users'),
-              Tab(icon: Icon(Icons.local_hospital_outlined), text: 'Banks'),
-              Tab(icon: Icon(Icons.feedback_outlined), text: 'Feedbacks'),
-            ],
-          ),
-        ),
-        body: StreamBuilder<List<dynamic>>(
-          stream: Stream.fromFuture(Future.wait([
-            _firestoreService.getUsers().first,
-            _firestoreService.getBloodBanks().first,
-            _firestoreService.getFeedbacks().first,
-          ])),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Error: ${snapshot.error}'));
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: Text('No data available.'));
-            }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('App Analytics'),
+      ),
+      body: StreamBuilder<List<dynamic>>(
+        stream: Stream.fromFuture(Future.wait([
+          _firestoreService.getUsers().first,
+          _firestoreService.getBloodBanks().first,
+          _firestoreService.getFeedbacks().first,
+        ])),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('Error: ${snapshot.error}'));
+          }
+          if (!snapshot.hasData) {
+            return const Center(child: Text('No data available.'));
+          }
 
-            final List<UserModel> users = snapshot.data![0];
-            final List<BloodBankModel> bloodBanks = snapshot.data![1];
-            final List<CampFeedbackModel> feedbacks = snapshot.data![2];
+          final List<UserModel> users = snapshot.data![0];
+          final List<BloodBankModel> bloodBanks = snapshot.data![1];
+          final List<CampFeedbackModel> feedbacks = snapshot.data![2];
 
-            return TabBarView(
-              children: [
-                _buildUserAnalytics(users),
-                _buildBankAnalytics(bloodBanks),
-                _buildFeedbackAnalytics(feedbacks),
-              ],
-            );
-          },
-        ),
+          // Use a ListView to display all cards in a single scrollable page
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildUserAnalyticsCard(users),
+              const SizedBox(height: 20),
+              _buildBankAnalyticsCard(bloodBanks),
+              const SizedBox(height: 20),
+              _buildFeedbackAnalyticsCard(feedbacks),
+            ].animate(interval: 200.ms).fade(duration: 500.ms).slideY(begin: 0.2),
+          );
+        },
       ),
     );
   }
 
-  // --- USER ANALYTICS TAB ---
-  Widget _buildUserAnalytics(List<UserModel> users) {
-    if (users.isEmpty) return const Center(child: Text('No user data.'));
+  // --- WIDGETS FOR EACH ANALYTICS CARD ---
+
+  Widget _buildUserAnalyticsCard(List<UserModel> users) {
+    if (users.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('No user data.')));
 
     Map<String, int> bloodGroupCounts = {};
     for (var user in users) {
@@ -93,48 +88,42 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       );
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              children: [
-                Text('User Blood Group Composition', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 250,
-                  child: PieChart(
-                    PieChartData(
-                      pieTouchData: PieTouchData(
-                        touchCallback: (FlTouchEvent event, pieTouchResponse) {
-                          setState(() {
-                            if (!event.isInterestedForInteractions || pieTouchResponse == null || pieTouchResponse.touchedSection == null) {
-                              _pieChartTouchedIndex = -1;
-                              return;
-                            }
-                            _pieChartTouchedIndex = pieTouchResponse.touchedSection!.touchedSectionIndex;
-                          });
-                        },
-                      ),
-                      sections: sections,
-                      centerSpaceRadius: 40,
-                      sectionsSpace: 2,
-                    ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Text('User Blood Group Composition', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 250,
+              child: PieChart(
+                PieChartData(
+                  pieTouchData: PieTouchData(
+                    touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                      setState(() {
+                        if (!event.isInterestedForInteractions || pieTouchResponse == null || pieTouchResponse.touchedSection == null) {
+                          _pieChartTouchedIndex = -1;
+                          return;
+                        }
+                        _pieChartTouchedIndex = pieTouchResponse.touchedSection!.touchedSectionIndex;
+                      });
+                    },
                   ),
+                  sections: sections,
+                  centerSpaceRadius: 40,
+                  sectionsSpace: 2,
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ].animate(interval: 200.ms).fade(duration: 500.ms).slideY(begin: 0.2),
+      ),
     );
   }
 
-  // --- BANK ANALYTICS TAB ---
-  Widget _buildBankAnalytics(List<BloodBankModel> bloodBanks) {
-    if (bloodBanks.isEmpty) return const Center(child: Text('No bank data.'));
+  Widget _buildBankAnalyticsCard(List<BloodBankModel> bloodBanks) {
+    if (bloodBanks.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('No bank data.')));
 
     Map<String, int> stateCounts = {};
     for (var bank in bloodBanks) {
@@ -145,55 +134,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final sortedStates = stateCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final int maxCount = sortedStates.isNotEmpty ? sortedStates.first.value : 1;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Top 5 States by Bank Count', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 16),
-                ...sortedStates.take(5).map((state) => _buildStateProgressRow(state.key, state.value, maxCount)),
-              ],
-            ),
-          ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Top 5 States by Bank Count', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 16),
+            ...sortedStates.take(5).map((state) => _buildStateProgressRow(state.key, state.value, maxCount)),
+          ],
         ),
-      ].animate(interval: 200.ms).fade(duration: 500.ms).slideY(begin: 0.2),
-    );
-  }
-
-  Widget _buildStateProgressRow(String state, int count, int maxCount) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(state, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('$count Banks', style: TextStyle(color: Colors.grey.shade600)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(
-            value: count / maxCount,
-            backgroundColor: Colors.grey.shade200,
-            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-            minHeight: 8,
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ],
       ),
     );
   }
 
-  // --- FEEDBACK ANALYTICS TAB ---
-  Widget _buildFeedbackAnalytics(List<CampFeedbackModel> feedbacks) {
-    if (feedbacks.isEmpty) return const Center(child: Text('No feedback data.'));
+  Widget _buildFeedbackAnalyticsCard(List<CampFeedbackModel> feedbacks) {
+    if (feedbacks.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('No feedback data.')));
 
     Map<String, double> totalCategoryRatings = {};
     Map<String, int> categoryCounts = {};
@@ -224,51 +181,73 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       );
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              children: [
-                Text('Average Category Ratings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 24),
-                SizedBox(
-                  height: 300,
-                  child: BarChart(
-                    BarChartData(
-                      barGroups: barGroups,
-                      maxY: 5,
-                      titlesData: FlTitlesData(
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            getTitlesWidget: (double value, TitleMeta meta) {
-                              final String title = avgCategoryRatings.keys.toList()[value.toInt()];
-                              return SideTitleWidget(axisSide: meta.axisSide, space: 8, child: Text(title, style: const TextStyle(fontSize: 10)));
-                            },
-                            reservedSize: 38,
-                          ),
-                        ),
-                        leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 28)),
-                        topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Text('Average Category Ratings', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 300,
+              child: BarChart(
+                BarChartData(
+                  barGroups: barGroups,
+                  maxY: 5,
+                  titlesData: FlTitlesData(
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        getTitlesWidget: (double value, TitleMeta meta) {
+                          final String title = avgCategoryRatings.keys.toList()[value.toInt()];
+                          return SideTitleWidget(axisSide: meta.axisSide, space: 8, child: Text(title, style: const TextStyle(fontSize: 10)));
+                        },
+                        reservedSize: 38,
                       ),
-                      borderData: FlBorderData(show: false),
-                      gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: 1),
                     ),
+                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 28)),
+                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   ),
+                  borderData: FlBorderData(show: false),
+                  gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: 1),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
-      ].animate(interval: 200.ms).fade(duration: 500.ms).slideY(begin: 0.2),
+      ),
     );
   }
 
-  // --- HELPER FUNCTIONS ---
+  // --- HELPER WIDGETS AND FUNCTIONS ---
+
+  Widget _buildStateProgressRow(String state, int count, int maxCount) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(state, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('$count Banks', style: TextStyle(color: Colors.grey.shade600)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: count / maxCount,
+            backgroundColor: Colors.grey.shade200,
+            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ],
+      ),
+    );
+  }
+
   Color _getRatingColor(double rating) {
     if (rating >= 4.0) return Colors.green;
     if (rating >= 2.5) return Colors.orange;

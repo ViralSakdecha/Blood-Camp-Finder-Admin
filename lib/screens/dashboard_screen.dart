@@ -6,6 +6,8 @@ import 'package:blood_bank_admin/screens/users_screen.dart';
 import 'package:blood_bank_admin/screens/bloodbanks_screen.dart';
 import 'package:blood_bank_admin/screens/feedbacks_screen.dart';
 import 'package:blood_bank_admin/screens/analytics_screen.dart';
+import 'package:blood_bank_admin/screens/login_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -16,6 +18,19 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   final FirestoreService _firestoreService = FirestoreService();
+
+  // --- LOGOUT FUNCTION ---
+  void _logout() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isLoggedIn', false); // Clear the login flag
+
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+            (Route<dynamic> route) => false,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +67,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        const CircleAvatar(
-          radius: 24,
-          backgroundColor: Colors.black,
-          child: Icon(Icons.admin_panel_settings, color: Colors.white),
+        // --- LOGOUT BUTTON ---
+        IconButton(
+          icon: const Icon(Icons.logout, color: Colors.red),
+          onPressed: _logout,
+          tooltip: 'Logout',
         ),
       ],
     );
   }
 
+  // ... (Rest of the dashboard code remains the same)
   Widget _buildQuickStats() {
     return FutureBuilder<Map<String, int>>(
       future: _getStats(),
@@ -73,7 +90,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisCount: 2,
           mainAxisSpacing: 16,
           crossAxisSpacing: 16,
-          childAspectRatio: 1.6, // Adjusted for better fit
+          childAspectRatio: 1.6,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           children: [
@@ -111,7 +128,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return {'users': users.length, 'banks': banks.length, 'feedbacks': feedbacks.length};
   }
 
-  // --- THIS WIDGET IS FIXED ---
   Widget _statCard(String title, String value, Color backgroundColor, Color textColor) {
     return Card(
       color: backgroundColor,
@@ -123,14 +139,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor)), // Slightly smaller font
+            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor)),
             const SizedBox(height: 4),
-            // FittedBox prevents the title from overflowing by scaling it down
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 title,
-                style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.8)), // Slightly smaller font
+                style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.8)),
                 maxLines: 1,
               ),
             ),

@@ -26,6 +26,7 @@ class Validators {
     if (value == null || value.isEmpty) {
       return 'Phone number is required.';
     }
+
     if (!RegExp(r'^[6-9]\d{9}$').hasMatch(value)) {
       return 'Enter a valid 10-digit mobile number.';
     }
