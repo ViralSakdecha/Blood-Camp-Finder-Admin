@@ -1,4 +1,5 @@
 // lib/screens/bloodbanks_screen.dart
+import 'package:blood_bank_admin/utils/app_state.dart'; // <-- ADD THIS IMPORT
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -9,8 +10,8 @@ import 'package:blood_bank_admin/utils/locations.dart';
 import 'package:blood_bank_admin/utils/validators.dart';
 import 'package:blood_bank_admin/widgets/blood_checkboxes.dart';
 import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart'; // <-- IMPORT
-import 'map_picker_screen.dart'; // <-- IMPORT
+import 'package:latlong2/latlong.dart';
+import 'map_picker_screen.dart';
 
 class BloodBanksScreen extends StatefulWidget {
   const BloodBanksScreen({super.key});
@@ -25,7 +26,6 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // ... (Main screen build method remains the same)
     return Scaffold(
       appBar: AppBar(
         title: const Text('Manage Blood Banks'),
@@ -49,6 +49,60 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
               ? bloodBanks
               : bloodBanks.where((bank) => bank.state == _selectedStateFilter).toList();
 
+          // --- UPDATED: Conditional Animation Logic ---
+          Widget listWidget = Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              itemCount: filteredBanks.length,
+              itemBuilder: (context, index) {
+                final bank = filteredBanks[index];
+                return Card(
+                  child: ExpansionTile(
+                    leading: CircleAvatar(
+                      backgroundColor: bank.isBloodCamp ? Colors.orange.withOpacity(0.1) : Colors.green.withOpacity(0.1),
+                      child: Icon(
+                        bank.isBloodCamp ? Icons.campaign_outlined : Icons.local_hospital_outlined,
+                        color: bank.isBloodCamp ? Colors.orange : Colors.green,
+                      ),
+                    ),
+                    title: Text(bank.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${bank.city}, ${bank.state}', style: TextStyle(color: Colors.grey.shade600)),
+                    childrenPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Divider(),
+                      _buildDetailRow(Icons.location_on_outlined, 'Address', bank.address),
+                      _buildDetailRow(Icons.phone_outlined, 'Phone', bank.phone),
+                      _buildDetailRow(Icons.access_time_outlined, 'Hours', bank.hoursActive),
+                      _buildDetailRow(Icons.bloodtype_outlined, 'Needs', bank.bloodRequired.join(', ')),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton.icon(
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Edit'),
+                            onPressed: () => _showEditBloodBankDialog(context, bank, _firestoreService),
+                          ),
+                          TextButton.icon(
+                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            label: const Text('Delete', style: TextStyle(color: Colors.red)),
+                            onPressed: () => confirmDelete(context, 'blood bank', bank.id, _firestoreService.removeBloodBank),
+                          ),
+                        ],
+                      )
+                    ],
+                  ),
+                );
+              },
+            ),
+          );
+
+          if (!AppAnimationState.hasBanksAnimated) {
+            AppAnimationState.hasBanksAnimated = true;
+            listWidget = listWidget.animate().fade(duration: 500.ms).slideY(begin: 0.2);
+          }
+
           return Column(
             children: [
               _buildFilterBar(states),
@@ -57,53 +111,7 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
                     child: Center(child: Text('No blood banks found for this state.'))
                 )
               else
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    itemCount: filteredBanks.length,
-                    itemBuilder: (context, index) {
-                      final bank = filteredBanks[index];
-                      return Card(
-                        child: ExpansionTile(
-                          leading: CircleAvatar(
-                            backgroundColor: bank.isBloodCamp ? Colors.orange.withOpacity(0.1) : Colors.green.withOpacity(0.1),
-                            child: Icon(
-                              bank.isBloodCamp ? Icons.campaign_outlined : Icons.local_hospital_outlined,
-                              color: bank.isBloodCamp ? Colors.orange : Colors.green,
-                            ),
-                          ),
-                          title: Text(bank.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('${bank.city}, ${bank.state}', style: TextStyle(color: Colors.grey.shade600)),
-                          childrenPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Divider(),
-                            _buildDetailRow(Icons.location_on_outlined, 'Address', bank.address),
-                            _buildDetailRow(Icons.phone_outlined, 'Phone', bank.phone),
-                            _buildDetailRow(Icons.access_time_outlined, 'Hours', bank.hoursActive),
-                            _buildDetailRow(Icons.bloodtype_outlined, 'Needs', bank.bloodRequired.join(', ')),
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                TextButton.icon(
-                                  icon: const Icon(Icons.edit_outlined),
-                                  label: const Text('Edit'),
-                                  onPressed: () => _showEditBloodBankDialog(context, bank, _firestoreService),
-                                ),
-                                TextButton.icon(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                  label: const Text('Delete', style: TextStyle(color: Colors.red)),
-                                  onPressed: () => confirmDelete(context, 'blood bank', bank.id, _firestoreService.removeBloodBank),
-                                ),
-                              ],
-                            )
-                          ],
-                        ),
-                      ).animate().fade(duration: 400.ms, delay: (100 * index).ms).slideY(begin: 0.2);
-                    },
-                  ),
-                ),
+                listWidget,
             ],
           );
         },
@@ -151,14 +159,17 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
   }
 
   void _showEditBloodBankDialog(BuildContext context, BloodBankModel? bank, FirestoreService service) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => EditBloodBankDialog(bank: bank, service: service),
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => EditBloodBankDialog(bank: bank, service: service),
+        fullscreenDialog: true,
+      ),
     );
   }
 }
 
-// --- DIALOG WIDGET UPDATED WITH MAP PICKER ---
+// The EditBloodBankDialog widget remains unchanged...
+// (The rest of the file is the same as before)
 class EditBloodBankDialog extends StatefulWidget {
   final BloodBankModel? bank;
   final FirestoreService service;
@@ -179,9 +190,7 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
   late TextEditingController organizedByController;
   late TextEditingController manualCityController;
 
-  // LatLng state
   LatLng? _selectedLocation;
-
   String? selectedState;
   String? selectedCity;
   List<String> citiesForSelectedState = [];
@@ -241,7 +250,10 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please pin a location on the map.'), backgroundColor: Colors.red));
         return;
       }
-      // ... (other validations remain the same)
+      if (selectedBloodGroups.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select at least one required blood group.'), backgroundColor: Colors.red));
+        return;
+      }
 
       String hoursActive = '';
       if (startTime != null && endTime != null) {
@@ -261,9 +273,9 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
         hoursActive: hoursActive,
         bloodRequired: selectedBloodGroups,
         organizedBy: organizedByController.text,
-        isBloodCamp: widget.bank?.isBloodCamp ?? false,
-        startDate: startDate ?? DateTime.now(),
-        endDate: endDate ?? DateTime.now(),
+        isBloodCamp: widget.bank?.isBloodCamp ?? true,
+        startDate: startDate!,
+        endDate: endDate!,
         latitude: _selectedLocation!.latitude,
         longitude: _selectedLocation!.longitude,
       );
@@ -277,224 +289,179 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(isEditing ? 'Edit Blood Bank' : 'Add Blood Bank'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      content: DefaultTabController(
-        length: 3,
-        child: Form(
-          key: _formKey,
-          child: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.9,
-            height: MediaQuery.of(context).size.height * 0.6,
-            child: Column(
-              children: [
-                const TabBar(
-                  tabs: [
-                    Tab(text: 'Basic Info'),
-                    Tab(text: 'Location'),
-                    Tab(text: 'Camp Details'),
-                  ],
-                ),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _buildBasicInfoTab(),
-                      _buildLocationTab(),
-                      _buildCampDetailsTab(),
-                    ],
-                  ),
-                ),
-              ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isEditing ? 'Edit Blood Bank' : 'Add New Blood Bank'),
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.save),
+              label: const Text('Save'),
+              onPressed: _onSave,
             ),
+          ),
+        ],
+      ),
+      body: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSectionHeader('Basic Information'),
+              TextFormField(controller: nameController, decoration: const InputDecoration(labelText: 'Name'), validator: (value) => Validators.validateGeneric(value, 'Name')),
+              const SizedBox(height: 16),
+              TextFormField(controller: organizedByController, decoration: const InputDecoration(labelText: 'Organized By'), validator: (value) => Validators.validateGeneric(value, 'Organizer')),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: phoneController,
+                decoration: const InputDecoration(labelText: 'Phone Number', prefixText: '+91 '),
+                validator: Validators.validateIndianPhoneNumber,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              ),
+
+              _buildSectionHeader('Location Details'),
+              DropdownButtonFormField<String>(
+                value: selectedState,
+                decoration: const InputDecoration(labelText: 'State'),
+                items: indianStatesAndCities.keys.map((String state) => DropdownMenuItem<String>(value: state, child: Text(state))).toList(),
+                onChanged: (String? newValue) {
+                  setState(() {
+                    selectedState = newValue;
+                    selectedCity = null;
+                    showManualCityInput = false;
+                    citiesForSelectedState = (newValue != null) ? indianStatesAndCities[newValue]! : [];
+                  });
+                },
+                validator: (value) => Validators.validateGeneric(value, 'State'),
+              ),
+              const SizedBox(height: 16),
+              if (selectedState != null)
+                DropdownButtonFormField<String>(
+                  value: selectedCity,
+                  decoration: const InputDecoration(labelText: 'City'),
+                  items: [...citiesForSelectedState, 'Other'].map((String city) => DropdownMenuItem<String>(value: city, child: Text(city))).toList(),
+                  onChanged: (String? newValue) {
+                    setState(() {
+                      selectedCity = newValue;
+                      showManualCityInput = (newValue == 'Other');
+                    });
+                  },
+                  validator: (value) => Validators.validateGeneric(value, 'City'),
+                ),
+              if (showManualCityInput) ...[
+                const SizedBox(height: 16),
+                TextFormField(controller: manualCityController, decoration: const InputDecoration(labelText: 'Enter City Name'), validator: (value) => Validators.validateGeneric(value, 'City Name')),
+              ],
+              const SizedBox(height: 16),
+              TextFormField(controller: addressController, decoration: const InputDecoration(labelText: 'Full Address'), validator: (value) => Validators.validateGeneric(value, 'Address')),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(_selectedLocation == null ? 'Pin Location on Map *' : 'Change Pinned Location'),
+                  onPressed: () async {
+                    final result = await Navigator.of(context).push<LatLng>(
+                      MaterialPageRoute(builder: (context) => MapPickerScreen(initialLocation: _selectedLocation ?? const LatLng(20.5937, 78.9629))),
+                    );
+                    if (result != null) setState(() => _selectedLocation = result);
+                  },
+                ),
+              ),
+              if (_selectedLocation != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: Center(child: Text('Pinned: ${_selectedLocation!.latitude.toStringAsFixed(4)}, ${_selectedLocation!.longitude.toStringAsFixed(4)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold))),
+                ),
+
+              _buildSectionHeader('Camp Details'),
+              BloodRequiredCheckboxes(
+                initialSelection: selectedBloodGroups,
+                onSelectionChanged: (selection) => selectedBloodGroups = selection,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: TextEditingController(text: startDate != null ? DateFormat('dd/MM/yyyy').format(startDate!) : ''),
+                      decoration: const InputDecoration(labelText: 'Start Date'),
+                      readOnly: true,
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(context: context, initialDate: startDate ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2101));
+                        if (picked != null) setState(() => startDate = picked);
+                      },
+                      validator: (value) => Validators.validateGeneric(value, 'Start Date'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: TextEditingController(text: endDate != null ? DateFormat('dd/MM/yyyy').format(endDate!) : ''),
+                      decoration: const InputDecoration(labelText: 'End Date'),
+                      readOnly: true,
+                      onTap: () async {
+                        DateTime? picked = await showDatePicker(context: context, initialDate: endDate ?? startDate ?? DateTime.now(), firstDate: startDate ?? DateTime.now(), lastDate: DateTime(2101));
+                        if (picked != null) setState(() => endDate = picked);
+                      },
+                      validator: (value) => Validators.validateGeneric(value, 'End Date'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: TextEditingController(text: startTime?.format(context)),
+                      decoration: const InputDecoration(labelText: 'Start Time'),
+                      readOnly: true,
+                      onTap: () async {
+                        TimeOfDay? picked = await showTimePicker(context: context, initialTime: startTime ?? TimeOfDay.now());
+                        if (picked != null) setState(() => startTime = picked);
+                      },
+                      validator: (value) => Validators.validateGeneric(value, 'Start Time'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: TextFormField(
+                      controller: TextEditingController(text: endTime?.format(context)),
+                      decoration: const InputDecoration(labelText: 'End Time'),
+                      readOnly: true,
+                      onTap: () async {
+                        TimeOfDay? picked = await showTimePicker(context: context, initialTime: endTime ?? TimeOfDay.now());
+                        if (picked != null) setState(() => endTime = picked);
+                      },
+                      validator: (value) => Validators.validateGeneric(value, 'End Time'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        ElevatedButton(onPressed: _onSave, child: const Text('Save')),
-      ],
     );
   }
 
-  Widget _buildBasicInfoTab() {
-    // ... (This tab's code remains the same)
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24.0),
-      child: Column(
-        children: [
-          TextFormField(controller: nameController, decoration: const InputDecoration(labelText: 'Name'), validator: Validators.validateName),
-          const SizedBox(height: 16),
-          TextFormField(controller: organizedByController, decoration: const InputDecoration(labelText: 'Organized By'), validator: Validators.validateOrganizer),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: phoneController,
-            decoration: const InputDecoration(
-              labelText: 'Phone Number',
-              prefixText: '+91 ',
-            ),
-            validator: Validators.validateIndianPhoneNumber,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(10),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- THIS TAB IS UPDATED ---
-  Widget _buildLocationTab() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24.0),
-      child: Column(
-        children: [
-          DropdownButtonFormField<String>(
-            value: selectedState,
-            decoration: const InputDecoration(labelText: 'State'),
-            items: indianStatesAndCities.keys.map((String state) => DropdownMenuItem<String>(value: state, child: Text(state))).toList(),
-            onChanged: (String? newValue) {
-              setState(() {
-                selectedState = newValue;
-                selectedCity = null;
-                showManualCityInput = false;
-                citiesForSelectedState = (newValue != null) ? indianStatesAndCities[newValue]! : [];
-              });
-            },
-            validator: (value) => Validators.validateGeneric(value, 'State'),
-          ),
-          const SizedBox(height: 16),
-          if (selectedState != null)
-            DropdownButtonFormField<String>(
-              value: selectedCity,
-              decoration: const InputDecoration(labelText: 'City'),
-              items: [...citiesForSelectedState, 'Other'].map((String city) => DropdownMenuItem<String>(value: city, child: Text(city))).toList(),
-              onChanged: (String? newValue) {
-                setState(() {
-                  selectedCity = newValue;
-                  showManualCityInput = (newValue == 'Other');
-                });
-              },
-              validator: (value) => Validators.validateGeneric(value, 'City'),
-            ),
-          if (showManualCityInput) ...[
-            const SizedBox(height: 16),
-            TextFormField(controller: manualCityController, decoration: const InputDecoration(labelText: 'Enter City Name'), validator: (value) => Validators.validateGeneric(value, 'City Name')),
-          ],
-          const SizedBox(height: 16),
-          TextFormField(controller: addressController, decoration: const InputDecoration(labelText: 'Full Address'), validator: (value) => Validators.validateGeneric(value, 'Address')),
-          const SizedBox(height: 24),
-          // --- NEW MAP PICKER BUTTON ---
-          if (_selectedLocation != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8.0),
-              child: Text(
-                'Pinned: ${_selectedLocation!.latitude.toStringAsFixed(4)}, ${_selectedLocation!.longitude.toStringAsFixed(4)}',
-                style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold),
-              ),
-            ),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.map_outlined),
-              label: Text(_selectedLocation == null ? 'Pin Location on Map' : 'Change Pinned Location'),
-              onPressed: () async {
-                final result = await Navigator.of(context).push<LatLng>(
-                  MaterialPageRoute(
-                    builder: (context) => MapPickerScreen(
-                      // Default to a central location in India if no location is set
-                      initialLocation: _selectedLocation ?? const LatLng(20.5937, 78.9629),
-                    ),
-                  ),
-                );
-
-                if (result != null) {
-                  setState(() {
-                    _selectedLocation = result;
-                  });
-                }
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCampDetailsTab() {
-    // ... (This tab's code remains the same)
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 24.0),
-      child: Column(
-        children: [
-          BloodRequiredCheckboxes(
-            initialSelection: selectedBloodGroups,
-            onSelectionChanged: (selection) {
-              selectedBloodGroups = selection;
-            },
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: TextEditingController(text: startDate != null ? DateFormat('dd/MM/yyyy').format(startDate!) : ''),
-                  decoration: const InputDecoration(labelText: 'Start Date', prefixIcon: Icon(Icons.calendar_today)),
-                  readOnly: true,
-                  onTap: () async {
-                    DateTime? picked = await showDatePicker(context: context, initialDate: startDate ?? DateTime.now(), firstDate: DateTime.now(), lastDate: DateTime(2101));
-                    if (picked != null) setState(() => startDate = picked);
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextFormField(
-                  controller: TextEditingController(text: endDate != null ? DateFormat('dd/MM/yyyy').format(endDate!) : ''),
-                  decoration: const InputDecoration(labelText: 'End Date', prefixIcon: Icon(Icons.calendar_today)),
-                  readOnly: true,
-                  onTap: () async {
-                    DateTime? picked = await showDatePicker(context: context, initialDate: endDate ?? startDate ?? DateTime.now(), firstDate: startDate ?? DateTime.now(), lastDate: DateTime(2101));
-                    if (picked != null) setState(() => endDate = picked);
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: TextEditingController(text: startTime?.format(context)),
-                  decoration: const InputDecoration(labelText: 'Start Time', prefixIcon: Icon(Icons.access_time)),
-                  readOnly: true,
-                  onTap: () async {
-                    TimeOfDay? picked = await showTimePicker(context: context, initialTime: startTime ?? TimeOfDay.now());
-                    if (picked != null) setState(() => startTime = picked);
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextFormField(
-                  controller: TextEditingController(text: endTime?.format(context)),
-                  decoration: const InputDecoration(labelText: 'End Time', prefixIcon: Icon(Icons.access_time)),
-                  readOnly: true,
-                  onTap: () async {
-                    TimeOfDay? picked = await showTimePicker(context: context, initialTime: endTime ?? TimeOfDay.now());
-                    if (picked != null) setState(() => endTime = picked);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24.0, bottom: 8.0),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }

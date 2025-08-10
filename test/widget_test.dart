@@ -1,6 +1,5 @@
 // test/widget_test.dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:blood_bank_admin/main.dart';
 
 void main() {
   testWidgets('App starts smoke test', (WidgetTester tester) async {

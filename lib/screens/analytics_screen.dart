@@ -6,6 +6,7 @@ import 'package:blood_bank_admin/models/user_model.dart';
 import 'package:blood_bank_admin/models/blood_bank_model.dart';
 import 'package:blood_bank_admin/models/feedback_model.dart';
 import 'package:blood_bank_admin/services/firestore_service.dart';
+import 'package:blood_bank_admin/utils/app_state.dart'; // <-- IMPORT
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -16,7 +17,6 @@ class AnalyticsScreen extends StatefulWidget {
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
   final FirestoreService _firestoreService = FirestoreService();
-  int _pieChartTouchedIndex = -1; // For pie chart interactivity
 
   @override
   Widget build(BuildContext context) {
@@ -45,79 +45,25 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           final List<BloodBankModel> bloodBanks = snapshot.data![1];
           final List<CampFeedbackModel> feedbacks = snapshot.data![2];
 
-          // Use a ListView to display all cards in a single scrollable page
-          return ListView(
+          Widget listContent = ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _buildUserAnalyticsCard(users),
+              UserAnalyticsCard(users: users),
               const SizedBox(height: 20),
               _buildBankAnalyticsCard(bloodBanks),
               const SizedBox(height: 20),
               _buildFeedbackAnalyticsCard(feedbacks),
-            ].animate(interval: 200.ms).fade(duration: 500.ms).slideY(begin: 0.2),
+            ],
           );
+
+          if (!AppAnimationState.hasAnalyticsAnimated) {
+            listContent = listContent.animate(onComplete: (controller) {
+              AppAnimationState.hasAnalyticsAnimated = true;
+            }).fade(duration: 500.ms).slideY(begin: 0.2);
+          }
+
+          return listContent;
         },
-      ),
-    );
-  }
-
-  // --- WIDGETS FOR EACH ANALYTICS CARD ---
-
-  Widget _buildUserAnalyticsCard(List<UserModel> users) {
-    if (users.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('No user data.')));
-
-    Map<String, int> bloodGroupCounts = {};
-    for (var user in users) {
-      if (user.bloodGroup.isNotEmpty) {
-        bloodGroupCounts[user.bloodGroup] = (bloodGroupCounts[user.bloodGroup] ?? 0) + 1;
-      }
-    }
-
-    final List<PieChartSectionData> sections = bloodGroupCounts.entries.map((entry) {
-      final int index = bloodGroupCounts.keys.toList().indexOf(entry.key);
-      final isTouched = index == _pieChartTouchedIndex;
-      final double radius = isTouched ? 80 : 70;
-      final double fontSize = isTouched ? 16 : 12;
-
-      return PieChartSectionData(
-        color: _getColorForBloodGroup(entry.key),
-        value: entry.value.toDouble(),
-        title: '${entry.key}\n(${entry.value})',
-        radius: radius,
-        titleStyle: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold, color: Colors.white, shadows: const [Shadow(color: Colors.black, blurRadius: 2)]),
-      );
-    }).toList();
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: [
-            Text('User Blood Group Composition', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 250,
-              child: PieChart(
-                PieChartData(
-                  pieTouchData: PieTouchData(
-                    touchCallback: (FlTouchEvent event, pieTouchResponse) {
-                      setState(() {
-                        if (!event.isInterestedForInteractions || pieTouchResponse == null || pieTouchResponse.touchedSection == null) {
-                          _pieChartTouchedIndex = -1;
-                          return;
-                        }
-                        _pieChartTouchedIndex = pieTouchResponse.touchedSection!.touchedSectionIndex;
-                      });
-                    },
-                  ),
-                  sections: sections,
-                  centerSpaceRadius: 40,
-                  sectionsSpace: 2,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -194,6 +140,18 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 BarChartData(
                   barGroups: barGroups,
                   maxY: 5,
+                  barTouchData: BarTouchData(
+                    touchTooltipData: BarTouchTooltipData(
+                      tooltipBgColor: Colors.blueGrey,
+                      getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                        String value = rod.toY.toStringAsFixed(2);
+                        return BarTooltipItem(
+                          value,
+                          const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        );
+                      },
+                    ),
+                  ),
                   titlesData: FlTitlesData(
                     bottomTitles: AxisTitles(
                       sideTitles: SideTitles(
@@ -219,8 +177,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
     );
   }
-
-  // --- HELPER WIDGETS AND FUNCTIONS ---
 
   Widget _buildStateProgressRow(String state, int count, int maxCount) {
     return Padding(
@@ -252,6 +208,96 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     if (rating >= 4.0) return Colors.green;
     if (rating >= 2.5) return Colors.orange;
     return Colors.red;
+  }
+}
+
+class UserAnalyticsCard extends StatefulWidget {
+  final List<UserModel> users;
+  const UserAnalyticsCard({super.key, required this.users});
+
+  @override
+  State<UserAnalyticsCard> createState() => _UserAnalyticsCardState();
+}
+
+class _UserAnalyticsCardState extends State<UserAnalyticsCard> {
+  int _pieChartTouchedIndex = -1;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.users.isEmpty) {
+      return const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16.0),
+            child: Text('No user data.'),
+          ));
+    }
+
+    Map<String, int> bloodGroupCounts = {};
+    for (var user in widget.users) {
+      if (user.bloodGroup.isNotEmpty) {
+        bloodGroupCounts[user.bloodGroup] = (bloodGroupCounts[user.bloodGroup] ?? 0) + 1;
+      }
+    }
+
+    final List<PieChartSectionData> sections =
+    bloodGroupCounts.entries.map((entry) {
+      final int index = bloodGroupCounts.keys.toList().indexOf(entry.key);
+      final isTouched = index == _pieChartTouchedIndex;
+      final double radius = isTouched ? 80 : 70;
+      final double fontSize = isTouched ? 16 : 12;
+
+      return PieChartSectionData(
+        color: _getColorForBloodGroup(entry.key),
+        value: entry.value.toDouble(),
+        title: '${entry.key}\n(${entry.value})',
+        radius: radius,
+        titleStyle: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+            shadows: const [Shadow(color: Colors.black, blurRadius: 2)]),
+      );
+    }).toList();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            Text('User Blood Group Composition',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 250,
+              child: PieChart(
+                PieChartData(
+                  pieTouchData: PieTouchData(
+                    touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                      setState(() {
+                        if (!event.isInterestedForInteractions ||
+                            pieTouchResponse == null ||
+                            pieTouchResponse.touchedSection == null) {
+                          _pieChartTouchedIndex = -1;
+                          return;
+                        }
+                        _pieChartTouchedIndex =
+                            pieTouchResponse.touchedSection!.touchedSectionIndex;
+                      });
+                    },
+                  ),
+                  sections: sections,
+                  centerSpaceRadius: 40,
+                  sectionsSpace: 2,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Color _getColorForBloodGroup(String bloodGroup) {

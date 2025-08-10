@@ -1,9 +1,8 @@
-// lib/screens/login_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:blood_bank_admin/services/firestore_service.dart';
 import 'package:blood_bank_admin/screens/dashboard_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart'; // <-- IMPORT
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -45,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('na ladle aise na hota login'),
+            content: Text('Login Credentials are incorrect'),
             backgroundColor: Colors.red,
           ),
         );
@@ -122,6 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
     required IconData icon,
     bool isPassword = false,
   }) {
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

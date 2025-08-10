@@ -1,4 +1,5 @@
 // lib/screens/feedbacks_screen.dart
+import 'package:blood_bank_admin/utils/app_state.dart'; // <-- ADD THIS IMPORT
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:blood_bank_admin/models/feedback_model.dart';
@@ -30,7 +31,8 @@ class FeedbacksScreen extends StatelessWidget {
 
           final feedbacks = snapshot.data!;
 
-          return ListView.builder(
+          // --- UPDATED: Conditional Animation Logic ---
+          Widget listWidget = ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             itemCount: feedbacks.length,
             itemBuilder: (context, index) {
@@ -86,9 +88,16 @@ class FeedbacksScreen extends StatelessWidget {
                     )
                   ],
                 ),
-              ).animate().fade(duration: 400.ms, delay: (100 * index).ms).slideY(begin: 0.2);
+              );
             },
           );
+
+          if (!AppAnimationState.hasFeedbacksAnimated) {
+            AppAnimationState.hasFeedbacksAnimated = true;
+            listWidget = listWidget.animate().fade(duration: 500.ms).slideY(begin: 0.2);
+          }
+
+          return listWidget;
         },
       ),
     );

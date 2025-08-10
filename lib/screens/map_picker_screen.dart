@@ -1,9 +1,11 @@
 // lib/screens/map_picker_screen.dart
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class MapPickerScreen extends StatefulWidget {
   final LatLng initialLocation;
@@ -15,9 +17,9 @@ class MapPickerScreen extends StatefulWidget {
 }
 
 class _MapPickerScreenState extends State<MapPickerScreen> {
+  final MapController _mapController = MapController(); // Fixed init
   late LatLng _pickedLocation;
   LatLng? _currentLocation;
-  final MapController _mapController = MapController();
   bool _isLoading = true;
 
   @override
@@ -28,73 +30,75 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
   }
 
   Future<void> _initializeMap() async {
-    await _determinePosition();
-    if (mounted && _currentLocation != null) {
-      // If we are creating a new bank, center on the user's location
-      // The default initial location is in central India.
-      if (widget.initialLocation.latitude == 20.5937 && widget.initialLocation.longitude == 78.9629) {
-        _mapController.move(_currentLocation!, 14.0);
-      }
-    }
-    if(mounted) {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _determinePosition() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
     try {
-      serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location services are disabled.')));
-        return;
+      final hasPermission = await _requestLocationPermission();
+      if (!hasPermission) {
+        throw Exception('Location permission is required.');
       }
 
-      permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are denied.')));
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location permissions are permanently denied.')));
-        return;
-      }
-
-      // Get position with a timeout
-      Position position = await Geolocator.getCurrentPosition(
-        timeLimit: const Duration(seconds: 10), // Will stop trying after 10 seconds
-      );
+      final position = await _determinePosition();
 
       if (mounted) {
         setState(() {
           _currentLocation = LatLng(position.latitude, position.longitude);
         });
       }
-
-    } on TimeoutException {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Location request timed out. Please check GPS signal.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error getting location: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
+  }
+
+  Future<bool> _requestLocationPermission() async {
+    var status = await Permission.location.status;
+    if (status.isDenied) {
+      final result = await Permission.location.request();
+      return result.isGranted;
+    }
+    if (status.isPermanentlyDenied) {
+      openAppSettings();
+      return false;
+    }
+    return status.isGranted;
+  }
+
+  Future<Position> _determinePosition() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      throw Exception('Location services are disabled. Please enable GPS.');
+    }
+    return await Geolocator.getCurrentPosition(
+      timeLimit: const Duration(seconds: 10),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    LatLng mapCenter;
+    if (_currentLocation != null && widget.initialLocation.latitude == 20.5937) {
+      mapCenter = _currentLocation!;
+    } else {
+      mapCenter = _pickedLocation;
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Pin the Location'),
         actions: [
           IconButton(
             icon: const Icon(Icons.check),
-            onPressed: () {
+            onPressed: _isLoading
+                ? null
+                : () {
               Navigator.of(context).pop(_pickedLocation);
             },
           ),
@@ -107,7 +111,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 16),
-            Text('Fetching Current Location...'),
+            Text('Getting Location...'),
           ],
         ),
       )
@@ -116,10 +120,8 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: _pickedLocation,
+              initialCenter: mapCenter,
               initialZoom: 14.0,
-              minZoom: 5.0,
-              maxZoom: 18.0,
               onTap: (tapPosition, point) {
                 setState(() {
                   _pickedLocation = point;
@@ -128,30 +130,33 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate:
+                'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
                 subdomains: const ['a', 'b', 'c'],
               ),
               MarkerLayer(
                 markers: [
                   Marker(
-                    width: 80.0,
-                    height: 80.0,
                     point: _pickedLocation,
+                    width: 50,
+                    height: 50,
+                    rotate: false, // Fixed size, no scaling with zoom
                     child: const Icon(
                       Icons.location_pin,
                       color: Colors.red,
-                      size: 50.0,
+                      size: 40,
                     ),
                   ),
                   if (_currentLocation != null)
                     Marker(
-                      width: 80.0,
-                      height: 80.0,
                       point: _currentLocation!,
+                      width: 40,
+                      height: 40,
+                      rotate: false,
                       child: const Icon(
                         Icons.my_location,
                         color: Colors.blue,
-                        size: 30.0,
+                        size: 25,
                       ),
                     ),
                 ],
@@ -165,8 +170,6 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
               onPressed: () {
                 if (_currentLocation != null) {
                   _mapController.move(_currentLocation!, 14.0);
-                } else {
-                  _initializeMap(); // Retry getting location
                 }
               },
               child: const Icon(Icons.my_location),

@@ -19,7 +19,6 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final FirestoreService _firestoreService = FirestoreService();
 
-  // --- LOGOUT FUNCTION ---
   void _logout() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isLoggedIn', false); // Clear the login flag
@@ -32,19 +31,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // --- NEW: FUNCTION TO HANDLE BACK PRESS AND SHOW DIALOG ---
+  Future<bool> _onWillPop() async {
+    final shouldPop = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Exit App?'),
+        content: const Text('Are you sure you want to exit?'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false), // Stay in app
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true), // Exit app
+            child: const Text('Exit'),
+          ),
+        ],
+      ),
+    );
+    // If the dialog is dismissed by tapping outside, `shouldPop` will be null.
+    // `?? false` ensures we default to not exiting the app.
+    return shouldPop ?? false;
+  }
+
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildQuickStats(),
-            const SizedBox(height: 24),
-            _buildActionGrid(context),
-          ].animate(interval: 100.ms).fade(duration: 400.ms).slideY(begin: 0.3, curve: Curves.easeOut),
+    // --- NEW: WRAP SCAFFOLD WITH WILLPOPSCOPE ---
+    // This widget intercepts the back button press.
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16.0),
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 24),
+              _buildQuickStats(),
+              const SizedBox(height: 24),
+              _buildActionGrid(context),
+            ].animate(interval: 100.ms).fade(duration: 400.ms).slideY(begin: 0.3, curve: Curves.easeOut),
+          ),
         ),
       ),
     );
@@ -67,7 +96,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        // --- LOGOUT BUTTON ---
         IconButton(
           icon: const Icon(Icons.logout, color: Colors.red),
           onPressed: _logout,
@@ -77,7 +105,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // ... (Rest of the dashboard code remains the same)
   Widget _buildQuickStats() {
     return FutureBuilder<Map<String, int>>(
       future: _getStats(),
