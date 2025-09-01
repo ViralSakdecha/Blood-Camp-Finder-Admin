@@ -1,5 +1,5 @@
 // lib/screens/users_screen.dart
-import 'package:blood_bank_admin/utils/app_state.dart'; // <-- ADD THIS IMPORT
+import 'package:blood_bank_admin/utils/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -44,7 +44,6 @@ class _UsersScreenState extends State<UsersScreen> {
               ? users
               : users.where((user) => user.bloodGroup == _selectedBloodGroup).toList();
 
-          // --- UPDATED: Conditional Animation Logic ---
           Widget listWidget = Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -68,6 +67,10 @@ class _UsersScreenState extends State<UsersScreen> {
                       const Divider(),
                       _buildDetailRow(Icons.phone_outlined, 'Phone', user.phone),
                       _buildDetailRow(Icons.transgender_outlined, 'Gender', user.gender),
+                      // vvv ADD THESE TWO LINES vvv
+                      _buildDetailRow(Icons.location_city_outlined, 'City', user.city),
+                      _buildDetailRow(Icons.public_outlined, 'State', user.state),
+                      // ^^^ ADD THESE TWO LINES ^^^
                       _buildDetailRow(Icons.home_outlined, 'Address', user.address),
                       _buildDetailRow(Icons.cake_outlined, 'Date of Birth', DateFormat.yMMMd().format(user.dob)),
                       _buildDetailRow(Icons.event_available_outlined, 'Joined', DateFormat.yMMMd().format(user.createdAt)),
@@ -176,6 +179,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
   late TextEditingController nameController;
   late TextEditingController phoneController;
   late TextEditingController addressController;
+  late TextEditingController cityController; // <-- ADD THIS LINE
+  late TextEditingController stateController; // <-- ADD THIS LINE
   late String? selectedBloodGroup;
 
   @override
@@ -184,6 +189,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
     nameController = TextEditingController(text: widget.user.name);
     phoneController = TextEditingController(text: widget.user.phone);
     addressController = TextEditingController(text: widget.user.address);
+    cityController = TextEditingController(text: widget.user.city);   // <-- ADD THIS LINE
+    stateController = TextEditingController(text: widget.user.state); // <-- ADD THIS LINE
     selectedBloodGroup = widget.user.bloodGroup;
   }
 
@@ -193,6 +200,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
       widget.user.phone = phoneController.text;
       widget.user.bloodGroup = selectedBloodGroup!;
       widget.user.address = addressController.text;
+      widget.user.city = cityController.text;     // <-- ADD THIS LINE
+      widget.user.state = stateController.text;   // <-- ADD THIS LINE
       widget.service.updateUser(widget.user);
       Navigator.pop(context);
     }
@@ -245,6 +254,18 @@ class _EditUserDialogState extends State<EditUserDialog> {
                 controller: addressController,
                 decoration: const InputDecoration(labelText: 'Address'),
                 validator: (value) => Validators.validateGeneric(value, 'Address'),
+              ),
+              const SizedBox(height: 16), // <-- ADD THIS SECTION
+              TextFormField(
+                controller: cityController,
+                decoration: const InputDecoration(labelText: 'City'),
+                validator: (value) => Validators.validateGeneric(value, 'City'),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: stateController,
+                decoration: const InputDecoration(labelText: 'State'),
+                validator: (value) => Validators.validateGeneric(value, 'State'),
               ),
             ],
           ),

@@ -9,6 +9,8 @@ class UserModel {
   String bloodGroup;
   String address;
   String gender;
+  String state; // <-- ADD THIS LINE
+  String city;  // <-- ADD THIS LINE
   DateTime dob;
   final DateTime createdAt;
 
@@ -20,6 +22,8 @@ class UserModel {
     required this.bloodGroup,
     required this.address,
     required this.gender,
+    required this.state, // <-- ADD THIS LINE
+    required this.city,  // <-- ADD THIS LINE
     required this.dob,
     required this.createdAt,
   });
@@ -34,6 +38,8 @@ class UserModel {
       bloodGroup: data['bloodGroup'] ?? '',
       address: data['address'] ?? '',
       gender: data['gender'] ?? '',
+      state: data['state'] ?? 'N/A', // <-- ADD THIS LINE
+      city: data['city'] ?? 'N/A',   // <-- ADD THIS LINE
       dob: (data['dob'] as Timestamp).toDate(),
       createdAt: (data['created_at'] as Timestamp).toDate(),
     );
@@ -47,6 +53,8 @@ class UserModel {
       'bloodGroup': bloodGroup,
       'address': address,
       'gender': gender,
+      'state': state, // <-- ADD THIS LINE
+      'city': city,   // <-- ADD THIS LINE
       'dob': dob,
     };
   }

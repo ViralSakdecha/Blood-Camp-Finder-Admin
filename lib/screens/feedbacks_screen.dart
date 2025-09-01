@@ -1,5 +1,5 @@
 // lib/screens/feedbacks_screen.dart
-import 'package:blood_bank_admin/utils/app_state.dart'; // <-- ADD THIS IMPORT
+import 'package:blood_bank_admin/utils/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:blood_bank_admin/models/feedback_model.dart';
@@ -31,7 +31,6 @@ class FeedbacksScreen extends StatelessWidget {
 
           final feedbacks = snapshot.data!;
 
-          // --- UPDATED: Conditional Animation Logic ---
           Widget listWidget = ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             itemCount: feedbacks.length,
@@ -51,11 +50,14 @@ class FeedbacksScreen extends StatelessWidget {
                     ),
                   ),
                   title: Text('Feedback from $displayName', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(DateFormat.yMMMd().add_jm().format(feedback.submittedAt), style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                  subtitle: Text(feedback.campName, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
                   childrenPadding: const EdgeInsets.all(16.0),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Divider(),
+                    _buildDetailRow(Icons.campaign_outlined, 'Camp', feedback.campName),
+                    _buildDetailRow(Icons.calendar_today_outlined, 'Submitted', DateFormat.yMMMd().add_jm().format(feedback.submittedAt)),
+                    const SizedBox(height: 16),
                     if (feedback.comments.isNotEmpty)
                       Container(
                         width: double.infinity,

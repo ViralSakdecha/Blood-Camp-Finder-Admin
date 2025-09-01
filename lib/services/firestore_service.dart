@@ -9,27 +9,36 @@ class FirestoreService {
 
   // Get Streams
   Stream<List<UserModel>> getUsers() {
-    return _db.collection('users').snapshots().map((snapshot) =>
-        snapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList());
+    print("FirestoreService: Attempting to get 'users' collection...");
+    return _db.collection('users').snapshots().map((snapshot) {
+      print("FirestoreService: Successfully received 'users' data snapshot.");
+      return snapshot.docs.map((doc) => UserModel.fromFirestore(doc)).toList();
+    });
   }
 
   Stream<List<BloodBankModel>> getBloodBanks() {
-    return _db.collection('bloodbanks').snapshots().map((snapshot) => snapshot
-        .docs
-        .map((doc) => BloodBankModel.fromFirestore(doc))
-        .toList());
+    print("FirestoreService: Attempting to get 'bloodbanks' collection...");
+    return _db.collection('bloodbanks').snapshots().map((snapshot) {
+      print("FirestoreService: Successfully received 'bloodbanks' data snapshot.");
+      return snapshot
+          .docs
+          .map((doc) => BloodBankModel.fromFirestore(doc))
+          .toList();
+    });
   }
 
-  // --- THIS FUNCTION IS UPDATED ---
   Stream<List<CampFeedbackModel>> getFeedbacks() {
-    // Now sorts by the 'submittedAt' field in descending order (newest first)
+    print("FirestoreService: Attempting to get 'campFeedbacks' collection...");
     return _db
         .collection('campFeedbacks')
         .orderBy('submittedAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-        .map((doc) => CampFeedbackModel.fromFirestore(doc))
-        .toList());
+        .map((snapshot) {
+      print("FirestoreService: Successfully received 'campFeedbacks' data snapshot.");
+      return snapshot.docs
+          .map((doc) => CampFeedbackModel.fromFirestore(doc))
+          .toList();
+    });
   }
 
   // User CRUD

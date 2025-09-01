@@ -8,6 +8,7 @@ import 'package:blood_bank_admin/screens/feedbacks_screen.dart';
 import 'package:blood_bank_admin/screens/analytics_screen.dart';
 import 'package:blood_bank_admin/screens/login_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -19,10 +20,22 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final FirestoreService _firestoreService = FirestoreService();
 
+  @override
+  void initState() {
+    super.initState();
+    _requestStoragePermission();
+  }
+
+  Future<void> _requestStoragePermission() async {
+    var status = await Permission.storage.status;
+    if (status.isDenied) {
+      await Permission.storage.request();
+    }
+  }
+
   void _logout() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isLoggedIn', false); // Clear the login flag
-
+    await prefs.setBool('isLoggedIn', false);
     if (mounted) {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const LoginScreen()),
@@ -31,7 +44,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  // --- NEW: FUNCTION TO HANDLE BACK PRESS AND SHOW DIALOG ---
   Future<bool> _onWillPop() async {
     final shouldPop = await showDialog<bool>(
       context: context,
@@ -40,26 +52,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         content: const Text('Are you sure you want to exit?'),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(false), // Stay in app
+            onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(true), // Exit app
+            onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Exit'),
           ),
         ],
       ),
     );
-    // If the dialog is dismissed by tapping outside, `shouldPop` will be null.
-    // `?? false` ensures we default to not exiting the app.
     return shouldPop ?? false;
   }
 
-
   @override
   Widget build(BuildContext context) {
-    // --- NEW: WRAP SCAFFOLD WITH WILLPOPSCOPE ---
-    // This widget intercepts the back button press.
     return WillPopScope(
       onWillPop: _onWillPop,
       child: Scaffold(
@@ -86,21 +93,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'WELCOME BACK,',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey.shade500),
-            ),
-            Text(
-              'Admin',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
+            Text('WELCOME BACK,', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey.shade500)),
+            Text('Admin', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
           ],
         ),
-        IconButton(
-          icon: const Icon(Icons.logout, color: Colors.red),
-          onPressed: _logout,
-          tooltip: 'Logout',
-        ),
+        IconButton(icon: const Icon(Icons.logout, color: Colors.red), onPressed: _logout, tooltip: 'Logout'),
       ],
     );
   }
@@ -109,9 +106,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return FutureBuilder<Map<String, int>>(
       future: _getStats(),
       builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const Center(child: LinearProgressIndicator());
-        }
+        if (!snapshot.hasData) return const Center(child: LinearProgressIndicator());
         final stats = snapshot.data!;
         return GridView.count(
           crossAxisCount: 2,
@@ -124,7 +119,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _statCard('Total Users', stats['users'].toString(), const Color(0xFFE3F2FD), const Color(0xFF1E88E5)),
             _statCard('Total Banks', stats['banks'].toString(), const Color(0xFFE8F5E9), const Color(0xFF43A047)),
             _statCard('Feedbacks', stats['feedbacks'].toString(), const Color(0xFFFFF3E0), const Color(0xFFFB8C00)),
-            _statCard('Needs', 'O+', const Color(0xFFFCE4EC), const Color(0xFFE53935)), // Example
+            _statCard('Needs', 'O+', const Color(0xFFFCE4EC), const Color(0xFFE53935)),
           ],
         );
       },
@@ -135,10 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'QUICK ACTIONS',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey.shade500),
-        ),
+        Text('QUICK ACTIONS', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Colors.grey.shade500)),
         const SizedBox(height: 16),
         _buildDashboardItem(context, icon: Icons.people_outline, label: 'Manage Users', onTap: () => _navigateTo(context, const UsersScreen())),
         _buildDashboardItem(context, icon: Icons.local_hospital_outlined, label: 'Manage Blood Banks', onTap: () => _navigateTo(context, const BloodBanksScreen())),
@@ -170,11 +162,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                title,
-                style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.8)),
-                maxLines: 1,
-              ),
+              child: Text(title, style: TextStyle(fontSize: 15, color: textColor.withOpacity(0.8)), maxLines: 1),
             ),
           ],
         ),
