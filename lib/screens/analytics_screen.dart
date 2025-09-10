@@ -18,7 +18,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
 import 'package:open_file/open_file.dart';
-import 'package:csv/csv.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -72,12 +71,40 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Future<void> _generatePdfReport(List<UserModel> users, List<BloodBankModel> banks, List<CampFeedbackModel> feedbacks) async {
+    // Show a loading indicator
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const Dialog(
+          child: Padding(
+            padding: EdgeInsets.all(20.0),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 20),
+                Text("Generating PDF..."),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
     final userChartImageBytes = await _captureWidget(_userChartKey);
     final bankChartImageBytes = await _captureWidget(_bankChartKey);
     final feedbackChartImageBytes = await _captureWidget(_feedbackChartKey);
 
+    // Dismiss the loading indicator
+    if (mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+
     if (userChartImageBytes == null || bankChartImageBytes == null || feedbackChartImageBytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to capture charts for PDF.'), backgroundColor: Colors.red));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Failed to capture charts for PDF.'), backgroundColor: Colors.red));
+      }
       return;
     }
 
@@ -167,7 +194,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         header: (context) => pw.Header(level: 0, child: pw.Text('Detailed Data Tables', style: pw.TextStyle(font: boldTtf, fontSize: 20, color: pPrimaryColor))),
         footer: (context) => pw.Container(
           alignment: pw.Alignment.centerRight,
-          child: pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: pw.TextStyle(fontSize: 10, color: PdfColors.grey)),
+          child: pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey)),
         ),
         build: (pw.Context context) => [
           pw.Header(level: 1, child: pw.Text('User Data')),
@@ -213,54 +240,14 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       final fileName = "BloodCamp_Analytics_Report_${DateTime.now().millisecondsSinceEpoch}.pdf";
       final file = File("$path/$fileName");
       await file.writeAsBytes(await pdf.save());
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Professional PDF report saved to Downloads folder!')));
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Professional PDF report saved to Downloads folder!')));
+      }
       OpenFile.open(file.path);
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving PDF: $e'), backgroundColor: Colors.red));
-    }
-  }
-
-  Future<void> _generateCsvReport(List<UserModel> users, List<BloodBankModel> banks, List<CampFeedbackModel> feedbacks) async {
-    List<List<dynamic>> rows = [];
-    final dateFormat = DateFormat('yyyy-MM-dd');
-    Map<String, int> bloodGroupCounts = {};
-    for (var user in users) {
-      bloodGroupCounts[user.bloodGroup] = (bloodGroupCounts[user.bloodGroup] ?? 0) + 1;
-    }
-    rows.addAll([
-      ['--- Chart Data: User Blood Group Distribution ---'],
-      ['Blood Group', 'User Count'],
-      ...bloodGroupCounts.entries.map((e) => [e.key, e.value])
-    ]);
-    rows.add([]);
-    rows.addAll([
-      ['--- Raw Data: All Users ---'],
-      ['Name', 'Email', 'Phone', 'Blood Group', 'Gender', 'City', 'State', 'Address', 'DOB'],
-      ...users.map((user) => [user.name, user.email, user.phone, user.bloodGroup, user.gender, user.city, user.state, user.address, dateFormat.format(user.dob)])
-    ]);
-    rows.add([]);
-    rows.addAll([
-      ['--- Raw Data: Blood Banks & Camps ---'],
-      ['Name', 'City', 'State', 'Phone', 'Type', 'Start Date', 'End Date', 'Organized By'],
-      ...banks.map((bank) => [bank.name, bank.city, bank.state, bank.phone, bank.isBloodCamp ? 'Camp' : 'Bank', dateFormat.format(bank.startDate), dateFormat.format(bank.endDate), bank.organizedBy])
-    ]);
-    rows.add([]);
-    rows.addAll([
-      ['--- Raw Data: Feedbacks ---'],
-      ['Camp Name', 'User', 'Email', 'Overall Rating', 'Submitted At', 'Comments'],
-      ...feedbacks.map((fb) => [fb.campName, fb.userName, fb.userEmail, fb.overallRating, dateFormat.format(fb.submittedAt), fb.comments])
-    ]);
-    String csv = const ListToCsvConverter().convert(rows);
-    try {
-      final path = await _getDownloadsPath();
-      if (path == null) throw Exception("Downloads directory not found.");
-      final fileName = "analytics_report_${DateTime.now().millisecondsSinceEpoch}.csv";
-      final file = File("$path/$fileName");
-      await file.writeAsString(csv);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV report saved to Downloads folder!')));
-      OpenFile.open(file.path);
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving CSV: $e'), backgroundColor: Colors.red));
+      if(mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error saving PDF: $e'), backgroundColor: Colors.red));
+      }
     }
   }
 
@@ -318,39 +305,38 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          // Await the data from the future so it's available when the button is pressed
           final data = await _analyticsDataFuture;
           final List<UserModel> users = data[0];
           final List<BloodBankModel> bloodBanks = data[1];
           final List<CampFeedbackModel> feedbacks = data[2];
 
           showDialog(
-              context: context,
-              builder: (builder) {
-                return AlertDialog(
-                  title: const Text("Generate Report"),
-                  content: const Text("Which format would you like to generate?"),
-                  actions: [
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _generatePdfReport(users, bloodBanks, feedbacks);
-                      },
-                      child: const Text("PDF"),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _generateCsvReport(users, bloodBanks, feedbacks);
-                      },
-                      child: const Text("CSV"),
-                    ),
-                  ],
-                );
-              });
+            context: context,
+            builder: (BuildContext context) {
+              return AlertDialog(
+                title: const Text('Generate PDF Report'),
+                content: const Text('Do you want to generate a PDF report?'),
+                actions: <Widget>[
+                  TextButton(
+                    child: const Text('Cancel'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                  TextButton(
+                    child: const Text('Generate'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      _generatePdfReport(users, bloodBanks, feedbacks);
+                    },
+                  ),
+                ],
+              );
+            },
+          );
         },
-        label: const Text("Generate Report"),
-        icon: const Icon(Icons.download_rounded),
+        label: const Text("Generate PDF Report"),
+        icon: const Icon(Icons.picture_as_pdf),
       ),
     );
   }
@@ -440,17 +426,23 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         showTitles: true,
                         getTitlesWidget: (double value, TitleMeta meta) {
                           final String title = avgCategoryRatings.keys.toList()[value.toInt()];
-                          return SideTitleWidget(axisSide: meta.axisSide, space: 8, child: Text(title, style: const TextStyle(fontSize: 10)));
+                          Widget textWidget;
+                          if (title == 'Overall Experience') {
+                            textWidget = Text('Overall\nExperience', style: const TextStyle(fontSize: 10), textAlign: TextAlign.center);
+                          } else {
+                            textWidget = Text(title, style: const TextStyle(fontSize: 10));
+                          }
+                          return SideTitleWidget(axisSide: meta.axisSide, space: 8, child: textWidget);
                         },
                         reservedSize: 38,
                       ),
                     ),
-                    leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 28)),
-                    topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 28)),
+                    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   ),
                   borderData: FlBorderData(show: false),
-                  gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: 1),
+                  gridData: const FlGridData(show: true, drawVerticalLine: false, horizontalInterval: 1),
                 ),
               ),
             ),
