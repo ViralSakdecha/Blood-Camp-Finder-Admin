@@ -1,5 +1,3 @@
-// lib/screens/map_picker_screen.dart
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -17,7 +15,7 @@ class MapPickerScreen extends StatefulWidget {
 }
 
 class _MapPickerScreenState extends State<MapPickerScreen> {
-  final MapController _mapController = MapController(); // Fixed init
+  final MapController _mapController = MapController();
   late LatLng _pickedLocation;
   LatLng? _currentLocation;
   bool _isLoading = true;
@@ -140,7 +138,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     point: _pickedLocation,
                     width: 50,
                     height: 50,
-                    rotate: false, // Fixed size, no scaling with zoom
+                    rotate: false,
                     child: const Icon(
                       Icons.location_pin,
                       color: Colors.red,

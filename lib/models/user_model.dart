@@ -1,4 +1,3 @@
-// lib/models/user_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class UserModel {
@@ -9,8 +8,8 @@ class UserModel {
   String bloodGroup;
   String address;
   String gender;
-  String state; // <-- ADD THIS LINE
-  String city;  // <-- ADD THIS LINE
+  String state;
+  String city;
   DateTime dob;
   final DateTime createdAt;
 
@@ -22,8 +21,8 @@ class UserModel {
     required this.bloodGroup,
     required this.address,
     required this.gender,
-    required this.state, // <-- ADD THIS LINE
-    required this.city,  // <-- ADD THIS LINE
+    required this.state,
+    required this.city,
     required this.dob,
     required this.createdAt,
   });
@@ -38,8 +37,8 @@ class UserModel {
       bloodGroup: data['bloodGroup'] ?? '',
       address: data['address'] ?? '',
       gender: data['gender'] ?? '',
-      state: data['state'] ?? 'N/A', // <-- ADD THIS LINE
-      city: data['city'] ?? 'N/A',   // <-- ADD THIS LINE
+      state: data['state'] ?? 'N/A',
+      city: data['city'] ?? 'N/A',
       dob: (data['dob'] as Timestamp).toDate(),
       createdAt: (data['created_at'] as Timestamp).toDate(),
     );
@@ -53,8 +52,8 @@ class UserModel {
       'bloodGroup': bloodGroup,
       'address': address,
       'gender': gender,
-      'state': state, // <-- ADD THIS LINE
-      'city': city,   // <-- ADD THIS LINE
+      'state': state,
+      'city': city,
       'dob': dob,
     };
   }

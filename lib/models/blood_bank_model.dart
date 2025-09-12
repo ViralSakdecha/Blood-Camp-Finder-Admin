@@ -1,4 +1,3 @@
-  // lib/models/blood_bank_model.dart
   import 'package:cloud_firestore/cloud_firestore.dart';
   import 'package:intl/intl.dart';
 
@@ -37,12 +36,10 @@
       required this.longitude,
     });
 
-    /// Parses a date stored as a String ("yyyy-MM-dd") or a Timestamp
     static DateTime _parseDate(dynamic dateValue) {
       if (dateValue is String) {
         return DateTime.tryParse(dateValue) ?? DateTime.now();
       } else if (dateValue is Timestamp) {
-        // If somehow still stored as Timestamp, fallback conversion
         return dateValue.toDate();
       }
       return DateTime.now();
@@ -69,8 +66,6 @@
       );
     }
 
-    /// Converts the model to Firestore-friendly map
-    /// Dates are stored as yyyy-MM-dd strings (no time component)
     Map<String, dynamic> toMap() {
       return {
         'name': name,

@@ -1,6 +1,4 @@
-  // lib/utils/validators.dart
-
-  class Validators {
+ class Validators {
     static String? validateName(String? value) {
       if (value == null || value.isEmpty) {
         return 'Name is required.';
@@ -21,7 +19,6 @@
       return null;
     }
 
-    // --- THIS FUNCTION IS UPDATED ---
     static String? validateIndianPhoneNumber(String? value) {
       if (value == null || value.isEmpty) {
         return 'Phone number is required.';

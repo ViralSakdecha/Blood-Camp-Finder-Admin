@@ -1,7 +1,5 @@
-// lib/utils/dialogs.dart
 import 'package:flutter/material.dart';
 
-// A helper function for delete confirmation used across screens
 void confirmDelete(BuildContext context, String itemType, String id, Future<void> Function(String) deleteFunction) {
   showDialog(
     context: context,

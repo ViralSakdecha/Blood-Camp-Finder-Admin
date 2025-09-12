@@ -1,4 +1,3 @@
-// lib/main.dart
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:blood_bank_admin/firebase_options.dart';
@@ -7,7 +6,6 @@ import 'package:blood_bank_admin/screens/login_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// --- Color Palette ---
 const Color pPrimaryColor = Color(0xFF4A90E2);
 const Color pSecondaryColor = Color(0xFF50E3C2);
 const Color pBackgroundColor = Color(0xFFF4F6F8);
@@ -16,13 +14,11 @@ const Color pTextColor = Color(0xFF4A4A4A);
 const Color pErrorColor = Color(0xFFD0021B);
 
 void main() async {
-  // Ensure Flutter is initialized
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  // Check login status
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
 
@@ -38,14 +34,12 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'Blood Bank Admin',
       theme: _buildTheme(context),
-      // If logged in, go to Dashboard, otherwise go to Login
       home: isLoggedIn ? const DashboardScreen() : const LoginScreen(),
       debugShowCheckedModeBanner: false,
     );
   }
 
   ThemeData _buildTheme(BuildContext context) {
-    // ... (Your theme code remains the same)
     final baseTheme = ThemeData.light();
     return baseTheme.copyWith(
       primaryColor: pPrimaryColor,

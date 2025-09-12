@@ -1,12 +1,10 @@
-// lib/screens/bloodbanks_screen.dart
-import 'package:blood_bank_admin/utils/app_state.dart'; // <-- ADD THIS IMPORT
 import 'package:flutter/material.dart';
+import 'package:blood_bank_admin/utils/app_state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:blood_bank_admin/models/blood_bank_model.dart';
 import 'package:blood_bank_admin/services/firestore_service.dart';
 import 'package:blood_bank_admin/utils/dialogs.dart';
-import 'package:blood_bank_admin/utils/locations.dart';
 import 'package:blood_bank_admin/utils/validators.dart';
 import 'package:blood_bank_admin/widgets/blood_checkboxes.dart';
 import 'package:intl/intl.dart';
@@ -44,12 +42,14 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
           }
 
           final bloodBanks = snapshot.data!;
-          final states = ['All', ...bloodBanks.map((b) => b.state).where((s) => s.isNotEmpty).toSet().toList()];
+          final states = [
+            'All',
+            ...bloodBanks.map((b) => b.state).where((s) => s.isNotEmpty).toSet().toList()
+          ];
           final filteredBanks = _selectedStateFilter == null
               ? bloodBanks
               : bloodBanks.where((bank) => bank.state == _selectedStateFilter).toList();
 
-          // --- UPDATED: Conditional Animation Logic ---
           Widget listWidget = Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -59,14 +59,17 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
                 return Card(
                   child: ExpansionTile(
                     leading: CircleAvatar(
-                      backgroundColor: bank.isBloodCamp ? Colors.orange.withOpacity(0.1) : Colors.green.withOpacity(0.1),
+                      backgroundColor: bank.isBloodCamp
+                          ? Colors.orange.withOpacity(0.1)
+                          : Colors.green.withOpacity(0.1),
                       child: Icon(
                         bank.isBloodCamp ? Icons.campaign_outlined : Icons.local_hospital_outlined,
                         color: bank.isBloodCamp ? Colors.orange : Colors.green,
                       ),
                     ),
                     title: Text(bank.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${bank.city}, ${bank.state}', style: TextStyle(color: Colors.grey.shade600)),
+                    subtitle:
+                    Text('${bank.city}, ${bank.state}', style: TextStyle(color: Colors.grey.shade600)),
                     childrenPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -87,7 +90,8 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
                           TextButton.icon(
                             icon: const Icon(Icons.delete_outline, color: Colors.red),
                             label: const Text('Delete', style: TextStyle(color: Colors.red)),
-                            onPressed: () => confirmDelete(context, 'blood bank', bank.id, _firestoreService.removeBloodBank),
+                            onPressed: () => confirmDelete(
+                                context, 'blood bank', bank.id, _firestoreService.removeBloodBank),
                           ),
                         ],
                       )
@@ -107,9 +111,7 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
             children: [
               _buildFilterBar(states),
               if (filteredBanks.isEmpty)
-                const Expanded(
-                    child: Center(child: Text('No blood banks found for this state.'))
-                )
+                const Expanded(child: Center(child: Text('No blood banks found for this state.')))
               else
                 listWidget,
             ],
@@ -152,7 +154,9 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
           Icon(icon, size: 18, color: Colors.grey.shade600),
           const SizedBox(width: 12),
           Text('$title: ', style: const TextStyle(fontWeight: FontWeight.w600)),
-          Expanded(child: Text(value, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey.shade800))),
+          Expanded(
+              child:
+              Text(value, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey.shade800))),
         ],
       ),
     );
@@ -168,8 +172,6 @@ class _BloodBanksScreenState extends State<BloodBanksScreen> {
   }
 }
 
-// The EditBloodBankDialog widget remains unchanged...
-// (The rest of the file is the same as before)
 class EditBloodBankDialog extends StatefulWidget {
   final BloodBankModel? bank;
   final FirestoreService service;
@@ -190,6 +192,9 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
   late TextEditingController organizedByController;
   late TextEditingController manualCityController;
 
+  bool _isLoadingLocations = true;
+  Map<String, List<String>> _allLocations = {};
+
   LatLng? _selectedLocation;
   String? selectedState;
   String? selectedCity;
@@ -204,6 +209,12 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
   @override
   void initState() {
     super.initState();
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    _allLocations = await widget.service.getLocations();
+
     final phone = widget.bank?.phone ?? '';
     nameController = TextEditingController(text: widget.bank?.name ?? '');
     addressController = TextEditingController(text: widget.bank?.address ?? '');
@@ -221,8 +232,8 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
 
     if (isEditing) {
       selectedState = widget.bank!.state;
-      if (indianStatesAndCities.containsKey(selectedState)) {
-        citiesForSelectedState = indianStatesAndCities[selectedState]!;
+      if (_allLocations.containsKey(selectedState)) {
+        citiesForSelectedState = _allLocations[selectedState]!;
         if (citiesForSelectedState.contains(widget.bank!.city)) {
           selectedCity = widget.bank!.city;
         } else {
@@ -232,26 +243,33 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
         }
       }
 
-      if (widget.bank!.hoursActive.contains('-')) {
+      if (widget.bank!.hoursActive.contains(' - ')) {
         final parts = widget.bank!.hoursActive.split(' - ');
         if (parts.length == 2) {
           try {
             startTime = TimeOfDay.fromDateTime(DateFormat.jm().parse(parts[0]));
             endTime = TimeOfDay.fromDateTime(DateFormat.jm().parse(parts[1]));
-          } catch (e) {/* ignore */}
+          } catch (e) {}
         }
       }
     }
+
+    setState(() {
+      _isLoadingLocations = false;
+    });
   }
 
   void _onSave() {
     if (_formKey.currentState!.validate()) {
       if (_selectedLocation == null) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please pin a location on the map.'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Please pin a location on the map.'), backgroundColor: Colors.red));
         return;
       }
       if (selectedBloodGroups.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select at least one required blood group.'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Please select at least one required blood group.'),
+            backgroundColor: Colors.red));
         return;
       }
 
@@ -309,7 +327,9 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
           ),
         ],
       ),
-      body: Form(
+      body: _isLoadingLocations
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
         key: _formKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -317,9 +337,15 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildSectionHeader('Basic Information'),
-              TextFormField(controller: nameController, decoration: const InputDecoration(labelText: 'Name'), validator: (value) => Validators.validateGeneric(value, 'Name')),
+              TextFormField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  validator: (value) => Validators.validateGeneric(value, 'Name')),
               const SizedBox(height: 16),
-              TextFormField(controller: organizedByController, decoration: const InputDecoration(labelText: 'Organized By'), validator: (value) => Validators.validateGeneric(value, 'Organizer')),
+              TextFormField(
+                  controller: organizedByController,
+                  decoration: const InputDecoration(labelText: 'Organized By'),
+                  validator: (value) => Validators.validateGeneric(value, 'Organizer')),
               const SizedBox(height: 16),
               TextFormField(
                 controller: phoneController,
@@ -328,18 +354,19 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
               ),
-
               _buildSectionHeader('Location Details'),
               DropdownButtonFormField<String>(
                 value: selectedState,
                 decoration: const InputDecoration(labelText: 'State'),
-                items: indianStatesAndCities.keys.map((String state) => DropdownMenuItem<String>(value: state, child: Text(state))).toList(),
+                items: _allLocations.keys.map((String state) {
+                  return DropdownMenuItem<String>(value: state, child: Text(state));
+                }).toList(),
                 onChanged: (String? newValue) {
                   setState(() {
                     selectedState = newValue;
                     selectedCity = null;
                     showManualCityInput = false;
-                    citiesForSelectedState = (newValue != null) ? indianStatesAndCities[newValue]! : [];
+                    citiesForSelectedState = (newValue != null) ? _allLocations[newValue]! : [];
                   });
                 },
                 validator: (value) => Validators.validateGeneric(value, 'State'),
@@ -349,7 +376,9 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                 DropdownButtonFormField<String>(
                   value: selectedCity,
                   decoration: const InputDecoration(labelText: 'City'),
-                  items: [...citiesForSelectedState, 'Other'].map((String city) => DropdownMenuItem<String>(value: city, child: Text(city))).toList(),
+                  items: [...citiesForSelectedState, 'Other']
+                      .map((String city) => DropdownMenuItem<String>(value: city, child: Text(city)))
+                      .toList(),
                   onChanged: (String? newValue) {
                     setState(() {
                       selectedCity = newValue;
@@ -360,10 +389,16 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                 ),
               if (showManualCityInput) ...[
                 const SizedBox(height: 16),
-                TextFormField(controller: manualCityController, decoration: const InputDecoration(labelText: 'Enter City Name'), validator: (value) => Validators.validateGeneric(value, 'City Name')),
+                TextFormField(
+                    controller: manualCityController,
+                    decoration: const InputDecoration(labelText: 'Enter City Name'),
+                    validator: (value) => Validators.validateGeneric(value, 'City Name')),
               ],
               const SizedBox(height: 16),
-              TextFormField(controller: addressController, decoration: const InputDecoration(labelText: 'Full Address'), validator: (value) => Validators.validateGeneric(value, 'Address')),
+              TextFormField(
+                  controller: addressController,
+                  decoration: const InputDecoration(labelText: 'Full Address'),
+                  validator: (value) => Validators.validateGeneric(value, 'Address')),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -372,7 +407,9 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                   label: Text(_selectedLocation == null ? 'Pin Location on Map *' : 'Change Pinned Location'),
                   onPressed: () async {
                     final result = await Navigator.of(context).push<LatLng>(
-                      MaterialPageRoute(builder: (context) => MapPickerScreen(initialLocation: _selectedLocation ?? const LatLng(20.5937, 78.9629))),
+                      MaterialPageRoute(
+                          builder: (context) => MapPickerScreen(
+                              initialLocation: _selectedLocation ?? const LatLng(20.5937, 78.9629))),
                     );
                     if (result != null) setState(() => _selectedLocation = result);
                   },
@@ -381,9 +418,11 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
               if (_selectedLocation != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8.0),
-                  child: Center(child: Text('Pinned: ${_selectedLocation!.latitude.toStringAsFixed(4)}, ${_selectedLocation!.longitude.toStringAsFixed(4)}', style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold))),
+                  child: Center(
+                      child: Text(
+                          'Pinned: ${_selectedLocation!.latitude.toStringAsFixed(4)}, ${_selectedLocation!.longitude.toStringAsFixed(4)}',
+                          style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold))),
                 ),
-
               _buildSectionHeader('Camp Details'),
               BloodRequiredCheckboxes(
                 initialSelection: selectedBloodGroups,
@@ -394,11 +433,16 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                 children: [
                   Expanded(
                     child: TextFormField(
-                      controller: TextEditingController(text: startDate != null ? DateFormat('dd/MM/yyyy').format(startDate!) : ''),
+                      controller:
+                      TextEditingController(text: startDate != null ? DateFormat('dd/MM/yyyy').format(startDate!) : ''),
                       decoration: const InputDecoration(labelText: 'Start Date'),
                       readOnly: true,
                       onTap: () async {
-                        DateTime? picked = await showDatePicker(context: context, initialDate: startDate ?? DateTime.now(), firstDate: DateTime(2020), lastDate: DateTime(2101));
+                        DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: startDate ?? DateTime.now(),
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2101));
                         if (picked != null) setState(() => startDate = picked);
                       },
                       validator: (value) => Validators.validateGeneric(value, 'Start Date'),
@@ -407,11 +451,16 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: TextFormField(
-                      controller: TextEditingController(text: endDate != null ? DateFormat('dd/MM/yyyy').format(endDate!) : ''),
+                      controller:
+                      TextEditingController(text: endDate != null ? DateFormat('dd/MM/yyyy').format(endDate!) : ''),
                       decoration: const InputDecoration(labelText: 'End Date'),
                       readOnly: true,
                       onTap: () async {
-                        DateTime? picked = await showDatePicker(context: context, initialDate: endDate ?? startDate ?? DateTime.now(), firstDate: startDate ?? DateTime.now(), lastDate: DateTime(2101));
+                        DateTime? picked = await showDatePicker(
+                            context: context,
+                            initialDate: endDate ?? startDate ?? DateTime.now(),
+                            firstDate: startDate ?? DateTime.now(),
+                            lastDate: DateTime(2101));
                         if (picked != null) setState(() => endDate = picked);
                       },
                       validator: (value) => Validators.validateGeneric(value, 'End Date'),
@@ -428,7 +477,8 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                       decoration: const InputDecoration(labelText: 'Start Time'),
                       readOnly: true,
                       onTap: () async {
-                        TimeOfDay? picked = await showTimePicker(context: context, initialTime: startTime ?? TimeOfDay.now());
+                        TimeOfDay? picked =
+                        await showTimePicker(context: context, initialTime: startTime ?? TimeOfDay.now());
                         if (picked != null) setState(() => startTime = picked);
                       },
                       validator: (value) => Validators.validateGeneric(value, 'Start Time'),
@@ -441,7 +491,8 @@ class _EditBloodBankDialogState extends State<EditBloodBankDialog> {
                       decoration: const InputDecoration(labelText: 'End Time'),
                       readOnly: true,
                       onTap: () async {
-                        TimeOfDay? picked = await showTimePicker(context: context, initialTime: endTime ?? TimeOfDay.now());
+                        TimeOfDay? picked =
+                        await showTimePicker(context: context, initialTime: endTime ?? TimeOfDay.now());
                         if (picked != null) setState(() => endTime = picked);
                       },
                       validator: (value) => Validators.validateGeneric(value, 'End Time'),

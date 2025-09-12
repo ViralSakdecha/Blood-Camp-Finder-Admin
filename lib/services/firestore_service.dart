@@ -1,4 +1,3 @@
-// lib/services/firestore_service.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:blood_bank_admin/models/user_model.dart';
 import 'package:blood_bank_admin/models/blood_bank_model.dart';
@@ -7,7 +6,6 @@ import 'package:blood_bank_admin/models/feedback_model.dart';
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // Get Streams
   Stream<List<UserModel>> getUsers() {
     print("FirestoreService: Attempting to get 'users' collection...");
     return _db.collection('users').snapshots().map((snapshot) {
@@ -41,7 +39,6 @@ class FirestoreService {
     });
   }
 
-  // User CRUD
   Future<void> updateUser(UserModel user) {
     return _db.collection('users').doc(user.id).update(user.toMap());
   }
@@ -50,7 +47,6 @@ class FirestoreService {
     return _db.collection('users').doc(userId).delete();
   }
 
-  // BloodBank CRUD
   Future<void> addBloodBank(BloodBankModel bloodBank) {
     return _db.collection('bloodbanks').add(bloodBank.toMap());
   }
@@ -66,12 +62,31 @@ class FirestoreService {
     return _db.collection('bloodbanks').doc(bloodBankId).delete();
   }
 
-  // Feedback CRUD
   Future<void> removeFeedback(String feedbackId) {
     return _db.collection('campFeedbacks').doc(feedbackId).delete();
   }
 
-  // Admin Login
+  Future<Map<String, List<String>>> getLocations() async {
+    print("FirestoreService: Attempting to get 'locations' collection...");
+    try {
+      final querySnapshot = await _db.collection('locations').get();
+      final Map<String, List<String>> locations = {};
+
+      for (var doc in querySnapshot.docs) {
+        final state = doc.id;
+        final cities = List<String>.from(doc.data()['cities'] ?? []);
+        if (cities.isNotEmpty) {
+          locations[state] = cities;
+        }
+      }
+      print("FirestoreService: Successfully fetched and parsed locations.");
+      return locations;
+    } catch (e) {
+      print("FirestoreService: Failed to fetch locations: $e");
+      return {};
+    }
+  }
+
   Future<bool> loginAdmin(String email, String password) async {
     final querySnapshot = await _db
         .collection('admin')

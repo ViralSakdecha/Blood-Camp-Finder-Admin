@@ -1,4 +1,3 @@
-// lib/screens/users_screen.dart
 import 'package:blood_bank_admin/utils/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -179,8 +178,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
   late TextEditingController nameController;
   late TextEditingController phoneController;
   late TextEditingController addressController;
-  late TextEditingController cityController; // <-- ADD THIS LINE
-  late TextEditingController stateController; // <-- ADD THIS LINE
+  late TextEditingController cityController;
+  late TextEditingController stateController;
   late String? selectedBloodGroup;
 
   @override
@@ -189,8 +188,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
     nameController = TextEditingController(text: widget.user.name);
     phoneController = TextEditingController(text: widget.user.phone);
     addressController = TextEditingController(text: widget.user.address);
-    cityController = TextEditingController(text: widget.user.city);   // <-- ADD THIS LINE
-    stateController = TextEditingController(text: widget.user.state); // <-- ADD THIS LINE
+    cityController = TextEditingController(text: widget.user.city);
+    stateController = TextEditingController(text: widget.user.state);
     selectedBloodGroup = widget.user.bloodGroup;
   }
 
@@ -200,8 +199,8 @@ class _EditUserDialogState extends State<EditUserDialog> {
       widget.user.phone = phoneController.text;
       widget.user.bloodGroup = selectedBloodGroup!;
       widget.user.address = addressController.text;
-      widget.user.city = cityController.text;     // <-- ADD THIS LINE
-      widget.user.state = stateController.text;   // <-- ADD THIS LINE
+      widget.user.city = cityController.text;
+      widget.user.state = stateController.text;
       widget.service.updateUser(widget.user);
       Navigator.pop(context);
     }
@@ -255,7 +254,7 @@ class _EditUserDialogState extends State<EditUserDialog> {
                 decoration: const InputDecoration(labelText: 'Address'),
                 validator: (value) => Validators.validateGeneric(value, 'Address'),
               ),
-              const SizedBox(height: 16), // <-- ADD THIS SECTION
+              const SizedBox(height: 16),
               TextFormField(
                 controller: cityController,
                 decoration: const InputDecoration(labelText: 'City'),

@@ -1,11 +1,10 @@
-// lib/models/feedback_model.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class CampFeedbackModel {
   final String id;
   final String campName;
   final String comments;
-  final double overallRating; // This will now have the correct value
+  final double overallRating;
   final DateTime submittedAt;
   final String userEmail;
   final String userName;
@@ -25,7 +24,6 @@ class CampFeedbackModel {
   factory CampFeedbackModel.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
 
-    // Nested maps from Firestore
     Map<String, dynamic> userDetails = data['userDetails'] as Map<String, dynamic>? ?? {};
     Map<String, dynamic> ratings = data['ratings'] as Map<String, dynamic>? ?? {};
 
@@ -40,8 +38,6 @@ class CampFeedbackModel {
       id: doc.id,
       campName: data['campName'] ?? 'Unknown Camp',
       comments: data['comments'] ?? '',
-      // --- THIS IS THE FIX ---
-      // We now correctly get the rating from ratings['overallExperience']
       overallRating: (ratings['overallExperience'] as num?)?.toDouble() ?? 0.0,
       submittedAt: (data['submittedAt'] as Timestamp? ?? Timestamp.now()).toDate(),
       userEmail: userDetails['email'] ?? '',

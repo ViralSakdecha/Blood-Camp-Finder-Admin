@@ -1,4 +1,3 @@
-// lib/screens/analytics_screen.dart
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -96,7 +95,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final bankChartImageBytes = await _captureWidget(_bankChartKey);
     final feedbackChartImageBytes = await _captureWidget(_feedbackChartKey);
 
-    // Dismiss the loading indicator
     if (mounted) {
       Navigator.of(context, rootNavigator: true).pop();
     }
@@ -241,7 +239,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       final file = File("$path/$fileName");
       await file.writeAsBytes(await pdf.save());
       if(mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Professional PDF report saved to Downloads folder!')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PDF report saved to Downloads folder!')));
       }
       OpenFile.open(file.path);
     } catch (e) {
